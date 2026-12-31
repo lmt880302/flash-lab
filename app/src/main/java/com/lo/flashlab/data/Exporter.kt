@@ -3,6 +3,7 @@ package com.lo.flashlab.data
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.HeifWriter
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -32,11 +33,11 @@ object Exporter {
      * (JPEG/PNG only; orientation is reset because the bitmap is already
      * oriented).
      *
-     * HEIC encoding needs a device HEVC encoder: [Bitmap.CompressFormat.HEIC]
-     * exists since API 29, but on devices without the encoder compress()
-     * fails, in which case this silently retries as JPEG — the returned
-     * file then has a .jpg name, which is the visible signal of the
-     * fallback.
+     * HEIC encoding uses [HeifWriter] (API 28+; there is no
+     * Bitmap.CompressFormat.HEIC) and needs a device HEVC encoder. On
+     * devices without one the write fails, in which case this silently
+     * retries as JPEG — the returned file then has a .jpg name, which is
+     * the visible signal of the fallback.
      *
      * [onProgress], if given, is invoked with values in 0f..1f from a
      * background thread; marshal to the UI thread if your consumer needs
@@ -111,9 +112,13 @@ object Exporter {
 
         try {
             onProgress?.invoke(0.1f)
-            val written = resolver.openOutputStream(uri)?.use { out ->
-                bitmap.compress(format.compressFormat, quality.coerceIn(1, 100), out)
-            } ?: false
+            val written = if (format == ExportFormat.HEIC) {
+                writeHeic(context, uri, bitmap, quality.coerceIn(1, 100))
+            } else {
+                resolver.openOutputStream(uri)?.use { out ->
+                    bitmap.compress(format.compressFormat!!, quality.coerceIn(1, 100), out)
+                } ?: false
+            }
             if (!written) {
                 resolver.delete(uri, null, null)
                 return null
@@ -134,6 +139,33 @@ object Exporter {
         } catch (e: Exception) {
             runCatching { resolver.delete(uri, null, null) }
             throw e
+        }
+    }
+
+    /**
+     * Encodes [bitmap] as HEIC via [HeifWriter] into the MediaStore
+     * entry. Returns false when the device has no HEVC encoder or the
+     * encode fails, so the caller can fall back to JPEG.
+     */
+    private fun writeHeic(context: Context, uri: Uri, bitmap: Bitmap, quality: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        val descriptor = context.contentResolver.openFileDescriptor(uri, "w") ?: return false
+        return descriptor.use { pfd ->
+            var writer: HeifWriter? = null
+            try {
+                writer = HeifWriter.Builder(
+                    pfd.fileDescriptor, bitmap.width, bitmap.height,
+                    HeifWriter.INPUT_MODE_BITMAP
+                ).setQuality(quality).setMaxImages(1).build()
+                writer.start()
+                writer.addBitmap(bitmap)
+                writer.stop(10_000)
+                true
+            } catch (e: Exception) {
+                false
+            } finally {
+                runCatching { writer?.close() }
+            }
         }
     }
 
@@ -167,13 +199,13 @@ object Exporter {
     private enum class ExportFormat(
         val extension: String,
         val mimeType: String,
-        val compressFormat: Bitmap.CompressFormat,
+        /** Null for HEIC, which is encoded with HeifWriter instead. */
+        val compressFormat: Bitmap.CompressFormat?,
         val supportsExifWrite: Boolean
     ) {
         JPEG("jpg", "image/jpeg", Bitmap.CompressFormat.JPEG, supportsExifWrite = true),
         PNG("png", "image/png", Bitmap.CompressFormat.PNG, supportsExifWrite = true),
-        // CompressFormat.HEIC was added in API 29, which is our minSdk.
-        HEIC("heic", "image/heic", Bitmap.CompressFormat.HEIC, supportsExifWrite = false);
+        HEIC("heic", "image/heic", null, supportsExifWrite = false);
 
         companion object {
             fun from(format: String): ExportFormat = when (format.uppercase(Locale.US)) {

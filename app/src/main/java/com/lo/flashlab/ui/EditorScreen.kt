@@ -6,7 +6,6 @@ import android.media.MediaCodecList
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -343,23 +342,24 @@ fun EditorScreen(
                 )
             }
 
-            AnimatedVisibility(
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 14.dp)) {
+              androidx.compose.animation.AnimatedVisibility(
                 visible = comparing,
-                enter = fadeIn(), exit = fadeOut(),
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
-            ) {
+                enter = fadeIn(), exit = fadeOut()
+              ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50)).background(Lab.Bg.copy(alpha = 0.75f))
                         .padding(horizontal = 14.dp, vertical = 6.dp)
                 ) {
                     Text("ORIGINAL 原圖", color = Lab.Text, fontSize = 11.sp, letterSpacing = 2.sp)
                 }
+              }
             }
-            AnimatedVisibility(
+            Box(Modifier.align(Alignment.BottomEnd).padding(14.dp)) {
+              androidx.compose.animation.AnimatedVisibility(
                 visible = scale > 1.05f && tool != Tool.Retouch,
-                enter = fadeIn(), exit = fadeOut(),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp)
-            ) {
+                enter = fadeIn(), exit = fadeOut()
+              ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50)).background(Lab.Bg.copy(alpha = 0.75f))
                         .clickable { scale = 1f; offset = Offset.Zero }
@@ -367,6 +367,7 @@ fun EditorScreen(
                 ) {
                     Text("${(scale * 100).toInt()}% · 點按還原", color = Lab.Text, fontSize = 11.sp)
                 }
+              }
             }
             if (tool == Tool.Retouch && source != null) {
                 Box(
