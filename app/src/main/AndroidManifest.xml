@@ -1,13 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="FLASH LAB" android:theme="@style/Theme.FlashLab"
-        android:allowBackup="true" android:supportsRtl="true">
-        <activity android:name=".MainActivity" android:exported="true"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+
+    <!--
+      No permissions declared, deliberately:
+      - Import uses the system Photo Picker, which grants per-URI read
+        access without READ_MEDIA_IMAGES / READ_EXTERNAL_STORAGE.
+      - Export inserts into MediaStore (Pictures/FLASH LAB); on API 29+
+        (our minSdk) an app needs no permission to insert its own media.
+      - Projects, presets, thumbnails and the session live in app-private
+        storage. The app has no network access at all.
+    -->
+    <application
+        android:label="FLASH LAB"
+        android:theme="@style/Theme.FlashLab"
+        android:allowBackup="true"
+        android:supportsRtl="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
     </application>
+
 </manifest>

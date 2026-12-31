@@ -1,0 +1,86 @@
+{
+  "portrait": {
+    "width": 192,
+    "height": 144,
+    "meanLuminance": 0.2779,
+    "highlightRatio": 0.0,
+    "shadowRatio": 0.0171,
+    "clippedWhiteRatio": 0.0,
+    "clippedBlackRatio": 0.0,
+    "meanRGB": [
+      72.4,
+      69.9,
+      75.8
+    ]
+  },
+  "food": {
+    "width": 192,
+    "height": 144,
+    "meanLuminance": 0.5384,
+    "highlightRatio": 0.2992,
+    "shadowRatio": 0.0,
+    "clippedWhiteRatio": 0.0,
+    "clippedBlackRatio": 0.0,
+    "meanRGB": [
+      173.6,
+      130.3,
+      99.3
+    ]
+  },
+  "night": {
+    "width": 192,
+    "height": 144,
+    "meanLuminance": 0.1109,
+    "highlightRatio": 0.0109,
+    "shadowRatio": 0.9711,
+    "clippedWhiteRatio": 0.0,
+    "clippedBlackRatio": 0.0,
+    "meanRGB": [
+      25.8,
+      28.1,
+      37.4
+    ]
+  },
+  "landscape": {
+    "width": 192,
+    "height": 144,
+    "meanLuminance": 0.5503,
+    "highlightRatio": 0.0218,
+    "shadowRatio": 0.0,
+    "clippedWhiteRatio": 0.0,
+    "clippedBlackRatio": 0.0,
+    "meanRGB": [
+      100.8,
+      151.7,
+      143.6
+    ]
+  },
+  "indoor": {
+    "width": 192,
+    "height": 144,
+    "meanLuminance": 0.4993,
+    "highlightRatio": 0.1015,
+    "shadowRatio": 0.0,
+    "clippedWhiteRatio": 0.0,
+    "clippedBlackRatio": 0.0,
+    "meanRGB": [
+      136.8,
+      125.9,
+      113.2
+    ]
+  },
+  "bright": {
+    "width": 192,
+    "height": 144,
+    "meanLuminance": 0.8999,
+    "highlightRatio": 1.0,
+    "shadowRatio": 0.0,
+    "clippedWhiteRatio": 0.0,
+    "clippedBlackRatio": 0.0,
+    "meanRGB": [
+      234.2,
+      229.0,
+      220.5
+    ]
+  }
+}
