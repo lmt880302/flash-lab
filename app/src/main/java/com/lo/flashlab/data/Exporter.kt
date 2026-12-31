@@ -3,7 +3,7 @@ package com.lo.flashlab.data
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
-import android.media.HeifWriter
+import androidx.heifwriter.HeifWriter
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
