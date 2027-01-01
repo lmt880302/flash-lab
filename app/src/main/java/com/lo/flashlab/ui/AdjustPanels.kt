@@ -73,9 +73,9 @@ fun FlashPanel(ops: EditOps, analysis: Analysis?) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LabIcon(IconKind.Aperture, tint = Lab.Text, size = 18.dp)
                 Spacer(Modifier.width(8.dp))
-                Text("AI ANALYSIS", color = Lab.Text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("AI", color = Lab.Text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(Modifier.width(8.dp))
-                Text("場景分析", color = Lab.Faint, fontSize = 11.sp)
+                Text("場景", color = Lab.Faint, fontSize = 11.sp)
             }
             Spacer(Modifier.height(10.dp))
             if (analysis == null) {
@@ -87,15 +87,15 @@ fun FlashPanel(ops: EditOps, analysis: Analysis?) {
                 AnalysisRow("暗部比例 Shadows", "${norm100(analysis.shadowRatio.toFloat()).roundToInt()}%")
                 AnalysisRow("色溫 Color Temp", "${analysis.colorTemperatureK.toFloat().roundToInt()} K")
                 AnalysisRow(
-                    "建議閃光強度 Suggested",
+                    "建議強度",
                     "${norm100(analysis.suggestedFlashIntensity.toFloat()).roundToInt()}"
                 )
             }
         }
 
         ToggleRow(
-            label = "Auto Flash 智慧閃光",
-            sub = "依場景分析自動決定閃光強度",
+            label = "智慧補光",
+            sub = "依場景自動調整",
             checked = s.autoFlash
         ) { on ->
             // Engine scales the manual intensity by scene need when autoFlash
@@ -106,13 +106,13 @@ fun FlashPanel(ops: EditOps, analysis: Analysis?) {
             )
         }
         ToggleRow(
-            label = "Flash 閃光燈",
+            label = "補光",
             sub = "主體補光 · 背景壓暗",
             checked = s.flashEnabled
         ) { on -> ops.applyDiscrete(s.copy(flashEnabled = on)) }
 
         // 6 camera flash presets
-        SectionTitle("CAMERA", "相機閃光預設")
+        SectionTitle("CAMERA", "相機風格")
         val flashPresets = remember {
             runCatching { Presets.flashPresets }.getOrDefault(emptyList())
                 .ifEmpty {
@@ -121,7 +121,7 @@ fun FlashPanel(ops: EditOps, analysis: Analysis?) {
                 }
         }
         if (flashPresets.isEmpty()) {
-            Text("閃光預設載入中或尚無預設", color = Lab.Faint, fontSize = 12.sp)
+            Text("尚無預設", color = Lab.Faint, fontSize = 12.sp)
         } else {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -152,16 +152,16 @@ fun FlashPanel(ops: EditOps, analysis: Analysis?) {
             }
         }
 
-        SectionTitle("FLASH CONTROL", "閃光控制")
+        SectionTitle("CONTROL", "調整")
         val en = s.flashEnabled
-        UnitSlider("Intensity 閃光強度", s.flashIntensity, false, ops, defaultValue = 0.7f, enabled = en) { st, v -> st.copy(flashIntensity = v) }
-        UnitSlider("Subject Brightness 主體亮度", s.subjectBrightness, true, ops, enabled = en) { st, v -> st.copy(subjectBrightness = v) }
-        UnitSlider("Background Darkness 背景壓暗", s.backgroundDarkness, false, ops, enabled = en) { st, v -> st.copy(backgroundDarkness = v) }
-        UnitSlider("Flash Temperature 閃光色溫", s.flashTemperature, true, ops, enabled = en) { st, v -> st.copy(flashTemperature = v) }
-        UnitSlider("Highlight Strength 高光強度", s.highlightStrength, false, ops, enabled = en) { st, v -> st.copy(highlightStrength = v) }
-        UnitSlider("Skin Protection 膚色保護", s.skinProtection, false, ops, enabled = en) { st, v -> st.copy(skinProtection = v) }
-        UnitSlider("Grain 顆粒", s.grainAmount, false, ops, enabled = en) { st, v -> st.copy(grainAmount = v) }
-        UnitSlider("Filter Strength 濾鏡強度", s.filterStrength, false, ops, defaultValue = 1f) { st, v -> st.copy(filterStrength = v) }
+        UnitSlider("強度", s.flashIntensity, false, ops, defaultValue = 0.7f, enabled = en) { st, v -> st.copy(flashIntensity = v) }
+        UnitSlider("主體亮度", s.subjectBrightness, true, ops, enabled = en) { st, v -> st.copy(subjectBrightness = v) }
+        UnitSlider("背景壓暗", s.backgroundDarkness, false, ops, enabled = en) { st, v -> st.copy(backgroundDarkness = v) }
+        UnitSlider("色溫", s.flashTemperature, true, ops, enabled = en) { st, v -> st.copy(flashTemperature = v) }
+        UnitSlider("高光", s.highlightStrength, false, ops, enabled = en) { st, v -> st.copy(highlightStrength = v) }
+        UnitSlider("膚色保護", s.skinProtection, false, ops, enabled = en) { st, v -> st.copy(skinProtection = v) }
+        UnitSlider("顆粒", s.grainAmount, false, ops, enabled = en) { st, v -> st.copy(grainAmount = v) }
+        UnitSlider("濾鏡強度", s.filterStrength, false, ops, defaultValue = 1f) { st, v -> st.copy(filterStrength = v) }
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -243,7 +243,7 @@ fun AdjustPanel(ops: EditOps) {
         UnitSlider("Noise Reduction 降噪", s.noiseReduction, false, ops) { st, v -> st.copy(noiseReduction = v) }
 
         SectionTitle("EFFECTS", "效果")
-        UnitSlider("Grain 顆粒", s.grain, false, ops) { st, v -> st.copy(grain = v) }
+        UnitSlider("顆粒", s.grain, false, ops) { st, v -> st.copy(grain = v) }
         UnitSlider("Vignette 暗角", s.vignette, false, ops) { st, v -> st.copy(vignette = v) }
         UnitSlider("Fade 褪色", s.fade, false, ops) { st, v -> st.copy(fade = v) }
         UnitSlider("Glow 柔光", s.glow, false, ops) { st, v -> st.copy(glow = v) }

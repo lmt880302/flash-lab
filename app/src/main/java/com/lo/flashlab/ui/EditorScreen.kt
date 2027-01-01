@@ -180,6 +180,7 @@ fun EditorScreen(
         }
         if (loaded == null) {
             loadFailed = true
+            toast("照片讀取失敗，請換一張或從相簿重新匯入")
         } else {
             source = loaded
             if (analysis == null) {
@@ -322,7 +323,7 @@ fun EditorScreen(
                     LabIcon(IconKind.Gallery, tint = Lab.Faint, size = 44.dp)
                     Spacer(Modifier.height(12.dp))
                     Text("無法讀取這張照片", color = Lab.Muted, fontSize = 14.sp)
-                    Text("照片可能已被移動或權限已失效", color = Lab.Faint, fontSize = 11.sp)
+                    Text("請返回後從相簿重新匯入這張照片", color = Lab.Faint, fontSize = 11.sp)
                     Spacer(Modifier.height(16.dp))
                     Box(Modifier.width(160.dp)) { GhostButton("返回 BACK", onClick = onBack) }
                 }

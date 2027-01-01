@@ -73,14 +73,18 @@ fun HomeScreen(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LabIcon(IconKind.Bolt, tint = Lab.Text, size = 26.dp)
-            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier.size(46.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Lab.Accent),
+                contentAlignment = Alignment.Center
+            ) {
+                LabIcon(IconKind.Logo, tint = Lab.OnAccent, size = 34.dp)
+            }
+            Spacer(Modifier.width(12.dp))
             Column {
                 Text("FLASH LAB", color = Lab.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
-                Text("DIGITAL CAMERA FLASH EDITOR", color = Lab.Faint, fontSize = 9.sp, letterSpacing = 3.sp)
+                Text("數位相機修圖", color = Lab.Faint, fontSize = 10.sp, letterSpacing = 3.sp)
             }
-            Spacer(Modifier.weight(1f))
-            Text("2.0", color = Lab.Faint, fontSize = 12.sp, letterSpacing = 2.sp)
         }
 
         // ---- Hero: most recent photo, or an aperture mark when empty ----
@@ -111,7 +115,7 @@ fun HomeScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     LabIcon(IconKind.Aperture, tint = Lab.LineHi, size = 72.dp)
                     Spacer(Modifier.height(14.dp))
-                    Text("選一張照片 開始閃光編輯", color = Lab.Muted, fontSize = 13.sp, letterSpacing = 2.sp)
+                    Text("選一張照片開始編輯", color = Lab.Muted, fontSize = 13.sp, letterSpacing = 2.sp)
                     Spacer(Modifier.height(4.dp))
                     Text("RICOH · FUJIFILM · CCD · Y2K", color = Lab.Faint, fontSize = 10.sp, letterSpacing = 3.sp)
                 }
@@ -122,21 +126,21 @@ fun HomeScreen(
 
         // ---- Primary actions ----
         Column(Modifier.padding(horizontal = 24.dp)) {
-            PrimaryButton("＋  NEW EDIT  新編輯", onClick = onNewEdit)
+            PrimaryButton("＋  新編輯 NEW", onClick = onNewEdit)
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionTile(
-                    icon = IconKind.Bolt, en = "AI FLASH STUDIO", zh = "智慧閃光",
+                    icon = IconKind.Bolt, en = "AI STUDIO", zh = "智慧補光",
                     modifier = Modifier.weight(1f), onClick = onAiFlashStudio
                 )
                 ActionTile(
-                    icon = IconKind.Gallery, en = "PHOTO GALLERY", zh = "相簿",
+                    icon = IconKind.Gallery, en = "GALLERY", zh = "相簿",
                     modifier = Modifier.weight(1f), onClick = onGallery
                 )
             }
             if (hasSession) {
                 Spacer(Modifier.height(10.dp))
-                GhostButton("繼續上次編輯  CONTINUE", onClick = onContinue)
+                GhostButton("繼續上次編輯", onClick = onContinue)
             }
         }
 
@@ -145,7 +149,7 @@ fun HomeScreen(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 30.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("RECENT PROJECTS", color = Lab.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("RECENT", color = Lab.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.width(8.dp))
             Text("最近專案", color = Lab.Faint, fontSize = 11.sp)
             Spacer(Modifier.weight(1f))
@@ -183,7 +187,7 @@ fun HomeScreen(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 30.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("SAVED PRESETS", color = Lab.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("PRESETS", color = Lab.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.width(8.dp))
             Text("我的預設", color = Lab.Faint, fontSize = 11.sp)
         }
@@ -218,7 +222,7 @@ fun HomeScreen(
 
         Spacer(Modifier.height(36.dp))
         Text(
-            "FLASH LAB — 非破壞式編輯 · 原圖永遠保留",
+            "原圖永遠保留",
             color = Lab.Faint, fontSize = 10.sp, letterSpacing = 2.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 28.dp)
         )

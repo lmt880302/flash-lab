@@ -200,7 +200,7 @@ fun FilterPanel(
 
         Spacer(Modifier.height(6.dp))
         UnitSlider(
-            label = "Filter Strength 濾鏡強度",
+            label = "濾鏡強度",
             value = ops.state.filterStrength,
             bipolar = false,
             ops = ops, defaultValue = 1f

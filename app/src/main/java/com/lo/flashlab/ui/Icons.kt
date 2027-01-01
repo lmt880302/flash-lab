@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class IconKind {
     Back, Undo, Redo, Compare, Export, Plus, Bolt, Gallery, Star, StarFilled,
     Check, Close, Sliders, Crop, Face, Heal, Layers, Save, Trash, Copy,
-    ChevronRight, Rotate, FlipH, FlipV, Reset, Share, Open, Aperture, Folder
+    ChevronRight, Rotate, FlipH, FlipV, Reset, Share, Open, Aperture, Folder, Logo
 }
 
 @Composable
@@ -185,6 +185,17 @@ fun LabIcon(
                 line(12f, 3.5f, 14.6f, 9.2f); line(19.4f, 8f, 14.8f, 10.6f)
                 line(19.4f, 16f, 14.6f, 14.8f); line(12f, 20.5f, 9.4f, 14.8f)
                 line(4.6f, 16f, 9.2f, 13.4f); line(4.6f, 8f, 9.4f, 9.2f)
+            }
+            IconKind.Logo -> {
+                // Brand mark: aperture ring + filled bolt (matches launcher icon).
+                circle(12f, 12f, 9.5f)
+                line(12f, 2.5f, 14.8f, 8f); line(20.2f, 7.2f, 15.2f, 9.8f)
+                line(20.2f, 16.8f, 15f, 14.8f); line(12f, 21.5f, 9.2f, 16f)
+                line(3.8f, 16.8f, 8.8f, 14.2f); line(3.8f, 7.2f, 9f, 9.2f)
+                path(
+                    listOf(13.2f to 6.5f, 9.2f to 13f, 11.6f to 13f, 10.6f to 17.5f, 15.2f to 11f, 12.6f to 11f),
+                    close = true, fill = true
+                )
             }
             IconKind.Folder -> {
                 path(listOf(3.5f to 6f, 9.5f to 6f, 11.5f to 8.5f, 20.5f to 8.5f, 20.5f to 18.5f, 3.5f to 18.5f), close = true)

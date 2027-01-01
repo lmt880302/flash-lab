@@ -19,16 +19,19 @@ object FlashEngine {
         val power: Float, val falloffK: Float, val backgroundDarken: Float,
         val contrastCurve: Float, val saturationMul: Float, val temperatureShift: Float,
         val highlightKnee: Float, val grain: Float, val sharpen: Float,
-        val skinWarmth: Float, val shadowLift: Float, val vignette: Float
+        val skinWarmth: Float, val shadowLift: Float, val vignette: Float,
+        // Meitu-style polish: skin smoothing/brightening strength and
+        // highlight glow baked into each camera preset.
+        val beauty: Float = 0.5f, val glow: Float = 0.25f
     )
 
     val flashParams: Map<String, FlashParams> = mapOf(
-        "ricoh"    to FlashParams(1.15f, 0.85f, 0.34f, 0.34f, 0.96f, -0.14f, 0.72f, 0.012f, 0.35f, -0.04f, -0.03f, 0.18f),
-        "fujifilm" to FlashParams(0.92f, 0.62f, 0.20f, 0.16f, 1.14f,  0.16f, 0.78f, 0.018f, 0.18f,  0.12f,  0.05f, 0.10f),
-        "ccd"      to FlashParams(1.02f, 0.70f, 0.26f, 0.24f, 1.28f,  0.04f, 0.76f, 0.030f, 0.55f,  0.03f,  0.02f, 0.12f),
-        "y2k"      to FlashParams(1.35f, 1.00f, 0.42f, 0.44f, 1.10f, -0.06f, 0.62f, 0.065f, 0.40f, -0.02f, -0.05f, 0.28f),
-        "soft"     to FlashParams(0.62f, 0.45f, 0.14f, 0.08f, 1.02f,  0.08f, 0.84f, 0.008f, 0.12f,  0.08f,  0.08f, 0.06f),
-        "night"    to FlashParams(1.25f, 1.15f, 0.52f, 0.30f, 1.04f, -0.10f, 0.70f, 0.025f, 0.28f,  0.00f, -0.08f, 0.34f)
+        "ricoh"    to FlashParams(1.22f, 0.80f, 0.32f, 0.32f, 1.04f, -0.12f, 0.74f, 0.010f, 0.38f, -0.02f, -0.02f, 0.16f, beauty = 0.55f, glow = 0.30f),
+        "fujifilm" to FlashParams(1.00f, 0.58f, 0.18f, 0.15f, 1.20f,  0.15f, 0.80f, 0.015f, 0.20f,  0.13f,  0.06f, 0.09f, beauty = 0.75f, glow = 0.38f),
+        "ccd"      to FlashParams(1.10f, 0.66f, 0.24f, 0.23f, 1.34f,  0.04f, 0.77f, 0.026f, 0.58f,  0.04f,  0.03f, 0.11f, beauty = 0.45f, glow = 0.28f),
+        "y2k"      to FlashParams(1.42f, 0.95f, 0.40f, 0.42f, 1.16f, -0.05f, 0.64f, 0.058f, 0.42f, -0.01f, -0.04f, 0.26f, beauty = 0.40f, glow = 0.42f),
+        "soft"     to FlashParams(0.72f, 0.42f, 0.12f, 0.07f, 1.08f,  0.08f, 0.85f, 0.006f, 0.14f,  0.09f,  0.09f, 0.05f, beauty = 0.90f, glow = 0.45f),
+        "night"    to FlashParams(1.32f, 1.08f, 0.50f, 0.28f, 1.10f, -0.09f, 0.72f, 0.022f, 0.30f,  0.01f, -0.07f, 0.32f, beauty = 0.60f, glow = 0.36f)
     )
 
     fun paramsFor(presetId: String): FlashParams = flashParams[presetId] ?: flashParams.getValue("ricoh")
@@ -46,7 +49,7 @@ object FlashEngine {
 
     /** Flash gain: dark foreground receives far more light than bright areas. */
     fun flashGain(lum: Float, mask: Float, power: Float, intensity: Float): Float =
-        power * intensity * mask * (1f - clamp01(lum)).pow(1.35f)
+        power * intensity * mask * (1f - clamp01(lum)).pow(1.12f)
 
     /** Inverse-square-like radial falloff: 1 / (1 + k*d^2), d normalized from center. */
     fun falloffAt(nx: Float, ny: Float, k: Float): Float {
@@ -190,6 +193,65 @@ object FlashEngine {
                 r[i] = gray + (r[i] - gray) * sat
                 g[i] = gray + (g[i] - gray) * sat
                 b[i] = gray + (b[i] - gray) * sat
+            }
+        }
+        applyBeauty(r, g, b, w, h, ana, fp, intensity, skinProt)
+    }
+
+    /**
+     * Beauty polish (the part that makes flash portraits look good, not
+     * just bright): skin-masked smoothing toward a two-pass blur, gentle
+     * skin brightening with a hint of pink, highlight glow via screen
+     * blend, and a vibrance pop that protects already-saturated colors.
+     */
+    private fun applyBeauty(
+        r: FloatArray, g: FloatArray, b: FloatArray, w: Int, h: Int,
+        ana: Analysis, fp: FlashParams, intensity: Float, skinProt: Float
+    ) {
+        val n = w * h
+        val amt = (fp.beauty * intensity.coerceIn(0f, 1.2f)).coerceIn(0f, 1f)
+        if (amt <= 0.01f && fp.glow <= 0.01f) return
+        val rad = max(2, min(w, h) / 40)
+        val br = boxBlur(boxBlur(r, w, h, rad), w, h, rad)
+        val bg = boxBlur(boxBlur(g, w, h, rad), w, h, rad)
+        val bb = boxBlur(boxBlur(b, w, h, rad), w, h, rad)
+        for (i in 0 until n) {
+            val skin = clamp01(ana.skinMask[i])
+            if (skin > 0.02f && amt > 0f) {
+                // Smooth skin texture, keep edges: blend less where the
+                // pixel differs strongly from its blur (eyes, lips, hairline).
+                val detail = abs(lumOf(clamp01(r[i]), clamp01(g[i]), clamp01(b[i])) -
+                    lumOf(clamp01(br[i]), clamp01(bg[i]), clamp01(bb[i])))
+                val edgeGuard = 1f - smoothstep(0.04f, 0.16f, detail)
+                val t = amt * skin * (0.35f + 0.65f * skinProt) * 0.72f * edgeGuard
+                r[i] = lerp(r[i], br[i], t)
+                g[i] = lerp(g[i], bg[i], t)
+                b[i] = lerp(b[i], bb[i], t)
+                // Brighten + slight pink: clean, lit skin instead of gray.
+                val lift = amt * skin * 0.055f * (1f - clamp01(lumOf(clamp01(r[i]), clamp01(g[i]), clamp01(b[i]))))
+                r[i] += lift * 1.15f; g[i] += lift * 0.92f; b[i] += lift * 0.78f
+            }
+            // Highlight glow: screen-blend bright areas toward their blur.
+            if (fp.glow > 0f) {
+                val l = lumOf(clamp01(r[i]), clamp01(g[i]), clamp01(b[i]))
+                val gw = fp.glow * intensity.coerceAtMost(1f) * smoothstep(0.45f, 0.95f, l) * 0.55f
+                if (gw > 0f) {
+                    r[i] = lerp(r[i], 1f - (1f - clamp01(r[i])) * (1f - clamp01(br[i])), gw)
+                    g[i] = lerp(g[i], 1f - (1f - clamp01(g[i])) * (1f - clamp01(bg[i])), gw)
+                    b[i] = lerp(b[i], 1f - (1f - clamp01(b[i])) * (1f - clamp01(bb[i])), gw)
+                }
+            }
+            // Vibrance pop on the subject: dull colors gain most.
+            val subject = clamp01(ana.subjectMask[i])
+            if (subject > 0.05f) {
+                val gray = lumOf(clamp01(r[i]), clamp01(g[i]), clamp01(b[i]))
+                val maxC = max(clamp01(r[i]), max(clamp01(g[i]), clamp01(b[i])))
+                val minC = min(clamp01(r[i]), min(clamp01(g[i]), clamp01(b[i])))
+                val satNow = if (maxC > 0.001f) (maxC - minC) / maxC else 0f
+                val pop = 1f + 0.16f * intensity.coerceAtMost(1f) * subject * (1f - satNow)
+                r[i] = gray + (r[i] - gray) * pop
+                g[i] = gray + (g[i] - gray) * pop
+                b[i] = gray + (b[i] - gray) * pop
             }
         }
     }

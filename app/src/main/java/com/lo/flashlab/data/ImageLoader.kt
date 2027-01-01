@@ -3,8 +3,11 @@ package com.lo.flashlab.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.net.Uri
+import android.os.Build
+import com.lo.flashlab.engine.DecodeMath
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.io.FileOutputStream
@@ -25,39 +28,75 @@ object ImageLoader {
     /** App-private directory (under filesDir) holding project thumbnails. */
     const val THUMB_DIR = "thumbs"
 
+    /** App-private directory holding imported photo copies. */
+    const val IMPORT_DIR = "imports"
+
     private const val THUMB_MAX_DIM = 512
     private const val THUMB_JPEG_QUALITY = 80
 
     /**
+     * Copies the picked photo into app-private storage and returns a file
+     * Uri for it. Photo Picker grants can expire / fail to persist, which
+     * made imported photos unreadable later; a private copy always reads.
+     * Returns null if the copy fails (caller falls back to the raw Uri).
+     */
+    fun importCopy(context: Context, uri: Uri): Uri? {
+        return try {
+            val dir = File(context.filesDir, IMPORT_DIR).apply { mkdirs() }
+            val ext = DecodeMath.extensionForMime(context.contentResolver.getType(uri))
+            val file = File(dir, "img_${System.currentTimeMillis()}.$ext")
+            val input = context.contentResolver.openInputStream(uri) ?: return null
+            input.use { ins ->
+                FileOutputStream(file).use { out -> ins.copyTo(out, 64 * 1024) }
+            }
+            if (file.length() <= 0L) { file.delete(); return null }
+            Uri.fromFile(file)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
      * Decodes [uri] downsampled so its longest side is at most [maxDim],
-     * with EXIF orientation applied. Sampling happens in the decoder
-     * (power-of-two inSampleSize) before a final exact scale, so a huge
-     * source never materialises at full size. Returns null on failure.
+     * EXIF orientation applied. Robust order:
+     * 1. BitmapFactory with bounds + power-of-two sampling (JPEG/PNG/WEBP).
+     * 2. If bounds are unusable (HEIC/WEBP on some devices report -1),
+     *    decode anyway and scale after — never give up on bounds alone.
+     * 3. ImageDecoder fallback (HEIC/HEIF/AVIF, animated first frame).
+     * Returns null only when every decoder fails.
      */
     fun loadPreview(context: Context, uri: Uri, maxDim: Int): Bitmap? {
         val limit = maxDim.coerceAtLeast(1)
+        decodeWithFactory(context, uri, limit)?.let { return it }
+        return decodeWithImageDecoder(context, uri, limit)
+    }
+
+    /** Full-resolution decode for export; same decoder fallbacks. */
+    fun loadFull(context: Context, uri: Uri): Bitmap? {
+        decodeWithFactory(context, uri, Int.MAX_VALUE)?.let { return it }
+        return decodeWithImageDecoder(context, uri, Int.MAX_VALUE)
+    }
+
+    private fun decodeWithFactory(context: Context, uri: Uri, maxDim: Int): Bitmap? {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                BitmapFactory.decodeStream(input, null, bounds)
-            } ?: return null
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-
-            var sampleSize = 1
-            while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= limit) {
-                sampleSize *= 2
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, bounds)
+                }
             }
-
+            val sample = if (DecodeMath.boundsUsable(bounds.outWidth, bounds.outHeight) &&
+                maxDim != Int.MAX_VALUE
+            ) DecodeMath.sampleSize(bounds.outWidth, bounds.outHeight, maxDim) else 1
             val options = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
+                inSampleSize = sample
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
             val decoded = context.contentResolver.openInputStream(uri)?.use { input ->
                 BitmapFactory.decodeStream(input, null, options)
             } ?: return null
-
             val oriented = applyExifOrientation(context, uri, decoded)
-            scaleDownTo(oriented, limit)
+            if (maxDim == Int.MAX_VALUE) oriented else scaleDownTo(oriented, maxDim)
         } catch (e: Exception) {
             null
         } catch (e: OutOfMemoryError) {
@@ -65,20 +104,28 @@ object ImageLoader {
         }
     }
 
-    /**
-     * Decodes [uri] at full resolution with EXIF orientation applied.
-     * Used for export; a very large source can still run out of memory,
-     * in which case this returns null rather than crashing.
-     */
-    fun loadFull(context: Context, uri: Uri): Bitmap? {
+    private fun decodeWithImageDecoder(context: Context, uri: Uri, maxDim: Int): Bitmap? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
         return try {
-            val options = BitmapFactory.Options().apply {
-                inPreferredConfig = Bitmap.Config.ARGB_8888
+            val source = ImageDecoder.createSource(context.contentResolver, uri)
+            val decoded = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                if (maxDim != Int.MAX_VALUE) {
+                    val (tw, th) = DecodeMath.targetSize(info.size.width, info.size.height, maxDim)
+                    if (tw != info.size.width || th != info.size.height) {
+                        decoder.setTargetSize(tw, th)
+                    }
+                }
             }
-            val decoded = context.contentResolver.openInputStream(uri)?.use { input ->
-                BitmapFactory.decodeStream(input, null, options)
-            } ?: return null
-            applyExifOrientation(context, uri, decoded)
+            // ImageDecoder output may be HARDWARE-backed on some devices;
+            // pixels must be readable, so normalize to ARGB_8888.
+            val soft = if (decoded.config == Bitmap.Config.ARGB_8888) decoded
+            else decoded.copy(Bitmap.Config.ARGB_8888, false).also {
+                if (it !== decoded) decoded.recycle()
+            }
+            // ImageDecoder already applies EXIF/HEIF orientation; applying
+            // it again would double-rotate.
+            soft
         } catch (e: Exception) {
             null
         } catch (e: OutOfMemoryError) {

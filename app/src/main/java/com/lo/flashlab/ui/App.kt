@@ -19,11 +19,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.lo.flashlab.data.ImageLoader
 import com.lo.flashlab.data.PresetEntity
 import com.lo.flashlab.data.ProjectEntity
 import com.lo.flashlab.data.ProjectRepository
 import com.lo.flashlab.engine.EditState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private sealed interface Screen {
     data object Home : Screen
@@ -54,6 +57,7 @@ fun FlashLabApp() {
     var refreshKey by remember { mutableIntStateOf(0) }
 
     var pickPurpose by remember { mutableStateOf(PickPurpose.NewEdit) }
+    var importing by remember { mutableStateOf(false) }
     var pendingPresetState by remember { mutableStateOf<EditState?>(null) }
 
     LaunchedEffect(refreshKey) {
@@ -64,43 +68,82 @@ fun FlashLabApp() {
 
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
+    fun openPicked(uri: android.net.Uri) {
+        // Copy into app-private storage first: picker grants can expire,
+        // which previously made imported photos unreadable. The copy is
+        // what the editor, projects and session all reference.
+        importing = true
+        scope.launch {
+            val local = withContext(Dispatchers.IO) {
+                runCatching { ImageLoader.importCopy(context, uri) }.getOrNull()
+            }
+            importing = false
+            val target = (local ?: uri).toString()
+            screen = when (pickPurpose) {
+                PickPurpose.NewEdit, PickPurpose.Gallery -> Screen.Editor(
+                    uriString = target,
+                    initialState = EditState(),
+                    initialTool = Tool.Filters
+                )
+                PickPurpose.AiFlash -> Screen.Editor(
+                    uriString = target,
+                    initialState = EditState(flashEnabled = true, autoFlash = true),
+                    initialTool = Tool.Flash
+                )
+                PickPurpose.ApplyPreset -> Screen.Editor(
+                    uriString = target,
+                    initialState = pendingPresetState ?: EditState(),
+                    initialTool = Tool.Filters
+                )
+            }
+            pendingPresetState = null
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        // Best effort: keep read access for project reopen. Photo Picker grants
-        // may not be persistable; failure just means reopen can fail later,
-        // which the editor surfaces as a readable error state.
         runCatching {
             context.contentResolver.takePersistableUriPermission(
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         }
-        screen = when (pickPurpose) {
-            PickPurpose.NewEdit, PickPurpose.Gallery -> Screen.Editor(
-                uriString = uri.toString(),
-                initialState = EditState(),
-                initialTool = Tool.Filters
-            )
-            PickPurpose.AiFlash -> Screen.Editor(
-                uriString = uri.toString(),
-                initialState = EditState(flashEnabled = true, autoFlash = true),
-                initialTool = Tool.Flash
-            )
-            PickPurpose.ApplyPreset -> Screen.Editor(
-                uriString = uri.toString(),
-                initialState = pendingPresetState ?: EditState(),
-                initialTool = Tool.Filters
+        openPicked(uri)
+    }
+
+    // Fallback document picker: some devices' photo picker cannot launch
+    // or returns nothing readable; OpenDocument always can.
+    val docPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         }
-        pendingPresetState = null
+        openPicked(uri)
     }
 
     fun pick(purpose: PickPurpose) {
         pickPurpose = purpose
-        picker.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        )
+        // Gallery goes through the document picker (browses all storage);
+        // other entries use the system photo picker, with document
+        // fallback if it cannot launch on this device.
+        if (purpose == PickPurpose.Gallery) {
+            runCatching { docPicker.launch(arrayOf("image/*")) }
+                .onFailure { toast("無法開啟相簿") }
+            return
+        }
+        runCatching {
+            picker.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }.onFailure {
+            runCatching { docPicker.launch(arrayOf("image/*")) }
+                .onFailure { toast("無法開啟相簿") }
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Lab.Bg)) {
@@ -167,6 +210,14 @@ fun FlashLabApp() {
                     },
                     onProjectSaved = { refreshKey++ }
                 )
+            }
+        }
+        if (importing) {
+            Box(
+                Modifier.fillMaxSize().background(Lab.Bg.copy(alpha = 0.72f)),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) {
+                androidx.compose.material3.CircularProgressIndicator(color = Lab.Accent)
             }
         }
     }

@@ -124,7 +124,7 @@ object Analyzer {
 
         // ---- suggested flash: less for bright scenes, moderate at night so
         // ambient mood is preserved instead of nuking it with full power. ----
-        var suggested = 0.88f - mean * 1.05f
+        var suggested = 0.96f - mean * 0.98f
         suggested += when (scene) {
             "bright" -> -0.22f
             "night" -> -0.10f   // preserve ambience
@@ -134,7 +134,7 @@ object Analyzer {
             else -> 0f
         }
         if (highlights.toFloat() / n > 0.2f) suggested -= 0.12f
-        suggested = suggested.coerceIn(0.08f, 0.85f)
+        suggested = suggested.coerceIn(0.08f, 0.90f)
 
         return Analysis(
             subjectMask = subjectMask, skinMask = skinMask,

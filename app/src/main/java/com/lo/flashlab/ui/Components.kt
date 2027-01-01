@@ -53,7 +53,7 @@ import kotlin.math.roundToInt
 /** Editor tools, English name + zh-TW label. */
 enum class Tool(val en: String, val zh: String, val icon: IconKind) {
     Filters("FILTERS", "濾鏡", IconKind.Layers),
-    Flash("FLASH", "閃光", IconKind.Bolt),
+    Flash("LIGHT", "補光", IconKind.Bolt),
     Adjust("ADJUST", "調整", IconKind.Sliders),
     Portrait("PORTRAIT", "人像", IconKind.Face),
     Retouch("RETOUCH", "修復", IconKind.Heal),

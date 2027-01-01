@@ -1,5 +1,12 @@
 # FLASH LAB 2.0
 
+## v2.0.1
+
+- 修復照片匯入：選圖後複製到 App 私有空間（權限不再失效）、HEIC/WEBP 解碼備援（ImageDecoder）、相簿改文件選擇器、讀取失敗明確提示
+- 新 Logo：光圈＋閃電，adaptive icon＋各密度圖示＋圓形與單色主題圖示
+- 文案精簡：濾鏡短名 RICOH / FUJIFILM / CCD / Y2K / SOFT / NIGHT，工具改「補光」
+- 補光品質：美顏平滑、膚色提亮、高光光暈、色彩鮮活，Auto 預設更討喜
+
 DIGITAL CAMERA FLASH EDITOR — 復古數位相機直打閃光燈照片編輯 App
 
 原生 Android（Kotlin + Jetpack Compose + Material 3），最低 Android 10（API 29）。
